@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mint Rounded Clock</title>
+    <!-- Import Quicksand font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #020617;
+            --hour-color: #fbbf24;   /* Amber */
+            --minute-color: #f43f5e; /* Rose */
+            --second-color: #38bdf8; /* Sky Blue */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at center, #0f172a, var(--bg-color));
+            font-family: 'Quicksand', sans-serif;
+            overflow: hidden;
+        }
+
+        /* We use a container here so that the 'cqw' (Container Query Width) 
+           units from your snippet scale perfectly!
+        */
+        .clock-container {
+            width: 90vw;
+            max-width: 1000px;
+            aspect-ratio: 3.5 / 1; /* Widened to fit the seconds */
+            container-type: inline-size;
+            position: relative;
+            border-radius: 6cqw;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .mint-rounded-clock {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            border-radius: inherit;
+            background: rgba(255, 255, 255, 0.02);
+            /* Added a subtle border to enhance the "module" look */
+            border: 2px solid rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        time {
+            font-size: 18cqw; /* Scaled down slightly to fit 6 digits */
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            line-height: 0.9;
+            letter-spacing: -0.045em;
+            /* Smoothly fade in */
+            animation: fadeIn 1s ease-out;
+        }
+
+        /* Color and Glow Classes */
+        .h-color { 
+            color: var(--hour-color); 
+            text-shadow: 0 0 1cqw rgba(251, 191, 36, 0.8), 0 0 3cqw rgba(251, 191, 36, 0.4); 
+        }
+        .m-color { 
+            color: var(--minute-color); 
+            text-shadow: 0 0 1cqw rgba(244, 63, 94, 0.8), 0 0 3cqw rgba(244, 63, 94, 0.4); 
+        }
+        .s-color { 
+            color: var(--second-color); 
+            text-shadow: 0 0 1cqw rgba(56, 189, 248, 0.8), 0 0 3cqw rgba(56, 189, 248, 0.4); 
+        }
+
+        /* Pulsing colon effect */
+        .colon {
+            animation: pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Container wrapper to enable cqw units -->
+    <div class="clock-container">
+        <div class="mint-rounded-clock">
+            <time id="time-display">
+                <span id="hours" class="h-color">12</span><span class="colon h-color">:</span><span id="minutes" class="m-color">00</span><span class="colon m-color">:</span><span id="seconds" class="s-color">00</span>
+            </time>
+        </div>
+    </div>
+
+    <script>
+        const hoursEl = document.getElementById('hours');
+        const minutesEl = document.getElementById('minutes');
+        const secondsEl = document.getElementById('seconds');
+
+        function updateClock() {
+            const now = new Date();
+            
+            // 12-hour format calculation
+            let h = now.getHours() % 12;
+            h = h ? h : 12; // Convert '0' to '12'
+            
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+
+            hoursEl.textContent = String(h).padStart(2, '0'); // added padding for hours to match visual balance
+            minutesEl.textContent = m;
+            secondsEl.textContent = s;
+
+            // Check repeatedly to ensure it updates exactly when the minute/second rolls over
+            requestAnimationFrame(updateClock);
+        }
+
+        // Initialize clock
+        updateClock();
+    </script>
+</body>
+</html>

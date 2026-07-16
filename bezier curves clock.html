@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morphing Bézier Digital Clock</title>
+    <style>
+        :root {
+            --bg-color: #020617;
+            --surface: rgba(255, 255, 255, 0.02);
+            --border: rgba(255, 255, 255, 0.05);
+            --hour-color: #fbbf24;   /* Amber */
+            --minute-color: #f43f5e; /* Rose */
+            --second-color: #38bdf8; /* Sky Blue */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: grid;
+            place-content: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at center, #0f172a, var(--bg-color));
+            overflow: hidden;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .clock-glass-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 3rem 4rem;
+            border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(255,255,255,0.02);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            width: 90vw;
+            max-width: 900px;
+        }
+
+        .morph-clock-svg {
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        /* The magic that makes the paths morph smoothly */
+        .digit-path {
+            fill: none;
+            stroke-width: 12;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            /* Cubic bezier adds a subtle satisfying snap to the morph */
+            transition: d 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .colon {
+            transition: opacity 0.1s linear;
+        }
+
+        /* Glowing aesthetics */
+        .h-color { 
+            stroke: var(--hour-color); 
+            fill: var(--hour-color);
+            filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.6)); 
+        }
+        .m-color { 
+            stroke: var(--minute-color); 
+            fill: var(--minute-color);
+            filter: drop-shadow(0 0 12px rgba(244, 63, 94, 0.6));
+        }
+        .s-color { 
+            stroke: var(--second-color); 
+            fill: var(--second-color);
+            filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.6));
+        }
+    </style>
+</head>
+<body>
+
+    <div class="clock-glass-container">
+        <!-- The coordinate grid is carefully spaced to hold HH : MM : SS -->
+        <svg class="morph-clock-svg" viewBox="0 0 860 240">
+            
+            <!-- HOURS -->
+            <g transform="translate(40, 20)">
+                <path id="h1" class="digit-path h-color" d="" />
+            </g>
+            <g transform="translate(160, 20)">
+                <path id="h2" class="digit-path h-color" d="" />
+            </g>
+
+            <!-- COLON 1 -->
+            <g transform="translate(280, 20)">
+                <circle cx="10" cy="60" r="8" class="colon h-color" />
+                <circle cx="10" cy="140" r="8" class="colon h-color" />
+            </g>
+
+            <!-- MINUTES -->
+            <g transform="translate(320, 20)">
+                <path id="m1" class="digit-path m-color" d="" />
+            </g>
+            <g transform="translate(440, 20)">
+                <path id="m2" class="digit-path m-color" d="" />
+            </g>
+
+            <!-- COLON 2 -->
+            <g transform="translate(560, 20)">
+                <circle cx="10" cy="60" r="8" class="colon m-color" />
+                <circle cx="10" cy="140" r="8" class="colon m-color" />
+            </g>
+
+            <!-- SECONDS -->
+            <g transform="translate(600, 20)">
+                <path id="s1" class="digit-path s-color" d="" />
+            </g>
+            <g transform="translate(720, 20)">
+                <path id="s2" class="digit-path s-color" d="" />
+            </g>
+        </svg>
+    </div>
+
+    <script>
+        /**
+         * The crucial trick to SVG Path Morphing:
+         * Every single number must have the EXACT SAME number of points and curve commands.
+         * Here, each digit uses 1 Move (M) command and 4 Cubic Bezier (C) commands.
+         */
+        const digitPaths = [
+            "M 50 10 C 80 10 90 40 90 100 C 90 160 80 190 50 190 C 20 190 10 160 10 100 C 10 40 20 10 50 10", // 0
+            "M 40 30 C 50 10 50 10 50 10 C 50 70 50 130 50 190 C 50 190 50 190 50 190 C 50 190 50 190 50 190", // 1
+            "M 10 50 C 10 10 90 10 90 50 C 90 100 10 140 10 190 C 50 190 90 190 90 190 C 90 190 90 190 90 190", // 2
+            "M 10 30 C 10 0 90 0 90 50 C 90 80 60 100 50 100 C 90 100 90 190 50 190 C 20 190 10 160 10 150", // 3
+            "M 70 190 C 70 100 70 20 70 20 C 30 60 10 130 10 130 C 50 130 90 130 90 130 C 90 130 90 130 90 130", // 4
+            "M 90 20 C 50 20 10 20 10 20 C 10 50 10 80 10 80 C 10 80 90 70 90 135 C 90 190 10 190 10 140", // 5
+            "M 80 20 C 40 20 10 80 10 140 C 10 200 90 200 90 140 C 90 80 10 80 10 140 C 10 140 10 140 10 140", // 6
+            "M 10 20 C 50 20 90 20 90 20 C 70 70 50 130 30 190 C 30 190 30 190 30 190 C 30 190 30 190 30 190", // 7
+            "M 50 100 C 90 100 90 10 50 10 C 10 10 10 100 50 100 C 90 100 90 190 50 190 C 10 190 10 100 50 100", // 8
+            "M 30 190 C 80 190 90 140 90 90 C 90 10 10 10 10 50 C 10 90 90 90 90 90 C 90 90 90 90 90 90"  // 9
+        ];
+
+        // Track current state to only update DOM when a number changes
+        const currentState = { h1: -1, h2: -1, m1: -1, m2: -1, s1: -1, s2: -1 };
+        const colons = document.querySelectorAll('.colon');
+
+        // Pre-fill paths with "0" so the initial load animates FROM 0 to the current time
+        Object.keys(currentState).forEach(key => {
+            document.getElementById(key).setAttribute('d', digitPaths[0]);
+        });
+
+        function updateClock() {
+            const now = new Date();
+            
+            // Format time strings (e.g., "09", "45", "03")
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+
+            const nextState = {
+                h1: parseInt(hh[0]), h2: parseInt(hh[1]),
+                m1: parseInt(mm[0]), m2: parseInt(mm[1]),
+                s1: parseInt(ss[0]), s2: parseInt(ss[1])
+            };
+
+            // Loop through each digit and trigger morph if it changed
+            for (const key in nextState) {
+                if (nextState[key] !== currentState[key]) {
+                    document.getElementById(key).setAttribute('d', digitPaths[nextState[key]]);
+                    currentState[key] = nextState[key];
+                }
+            }
+
+            // Continuous smooth pulse for the colons using sine wave over time
+            const ms = now.getMilliseconds();
+            const pulseOpacity = 0.2 + 0.8 * Math.abs(Math.sin((ms / 1000) * Math.PI));
+            colons.forEach(c => c.style.opacity = pulseOpacity.toFixed(2));
+
+            requestAnimationFrame(updateClock);
+        }
+
+        // Start a moment after page load to allow the initial transition to look cool
+        setTimeout(() => {
+            requestAnimationFrame(updateClock);
+        }, 100);
+    </script>
+</body>
+</html>
