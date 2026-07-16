@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bézier Curve Clock</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+            --text: #f8fafc;
+            --hour-color: #f8fafc;
+            --minute-color: #38bdf8;
+            --second-color: #f43f5e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: grid;
+            place-content: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at center, #1e293b, var(--bg-color));
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+
+        .clock-glass-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2.5rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 3rem;
+            border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .analog-clock {
+            width: 320px;
+            height: 320px;
+            filter: drop-shadow(0 0 15px rgba(0, 0, 0, 0.3));
+        }
+
+        /* Center the digital clock and match your original styling */
+        .digital-clock {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(24px, 4vw, 36px);
+            font-weight: 500;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .colon {
+            -webkit-text-fill-color: rgba(255,255,255,0.5);
+            margin: 0 2px;
+            /* Infinite CSS animations are removed, opacity is now driven by JS/time prop */
+        }
+
+        /* SVG Element Styles */
+        .hand {
+            fill: none;
+            stroke-linecap: round;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+        }
+        #hour-hand { stroke: var(--hour-color); stroke-width: 8; }
+        #minute-hand { stroke: var(--minute-color); stroke-width: 5; }
+        #second-hand { stroke: var(--second-color); stroke-width: 2; }
+    </style>
+</head>
+<body>
+
+    <div class="clock-glass-container">
+        <!-- Analog Clock using SVG -->
+        <svg class="analog-clock" viewBox="0 0 400 400" id="clock-svg">
+            <!-- Outer Ring -->
+            <circle cx="200" cy="200" r="180" fill="rgba(0,0,0,0.2)" stroke="var(--border)" stroke-width="2" />
+            
+            <!-- Clock Ticks Generator -->
+            <g id="ticks"></g>
+
+            <!-- Dynamic Bézier Curve Hands -->
+            <path id="hour-hand" class="hand" />
+            <path id="minute-hand" class="hand" />
+            <path id="second-hand" class="hand" />
+            
+            <!-- Center Pivot -->
+            <circle cx="200" cy="200" r="8" fill="var(--bg-color)" stroke="var(--text)" stroke-width="3" />
+            <circle cx="200" cy="200" r="3" fill="var(--second-color)" />
+        </svg>
+
+        <!-- Digital Readout -->
+        <div class="digital-clock" id="digital-readout">
+            <span id="hh">00</span><span class="colon">:</span><span id="mm">00</span><span class="colon">:</span><span id="ss">00</span>
+        </div>
+    </div>
+
+    <script>
+        const hourHand = document.getElementById('hour-hand');
+        const minuteHand = document.getElementById('minute-hand');
+        const secondHand = document.getElementById('second-hand');
+        const hhEl = document.getElementById('hh');
+        const mmEl = document.getElementById('mm');
+        const ssEl = document.getElementById('ss');
+        const ticksGroup = document.getElementById('ticks');
+        const colons = document.querySelectorAll('.colon');
+
+        // Draw the static clock dial ticks
+        for (let i = 0; i < 60; i++) {
+            const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+            const isHour = i % 5 === 0;
+            const r1 = isHour ? 155 : 170;
+            const r2 = 180;
+            
+            const x1 = 200 + r1 * Math.cos(angle);
+            const y1 = 200 + r1 * Math.sin(angle);
+            const x2 = 200 + r2 * Math.cos(angle);
+            const y2 = 200 + r2 * Math.sin(angle);
+            
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', x1);
+            line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2);
+            line.setAttribute('y2', y2);
+            line.setAttribute('stroke', isHour ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.2)');
+            line.setAttribute('stroke-width', isHour ? '3' : '1');
+            line.setAttribute('stroke-linecap', 'round');
+            ticksGroup.appendChild(line);
+        }
+
+        // Generate a dynamic SVG Cubic Bézier curve (C command)
+        function getBezierPath(angle, radius, bend1, bend2, timestamp) {
+            const centerX = 200;
+            const centerY = 200;
+            
+            // Tip of the hand
+            const tx = centerX + radius * Math.cos(angle);
+            const ty = centerY + radius * Math.sin(angle);
+
+            // Control Point 1
+            const cp1Angle = angle + bend1.offsetAngle + Math.sin(timestamp * bend1.speed) * 0.15;
+            const cp1Radius = radius * bend1.radiusFactor;
+            const cp1x = centerX + cp1Radius * Math.cos(cp1Angle);
+            const cp1y = centerY + cp1Radius * Math.sin(cp1Angle);
+
+            // Control Point 2 
+            const cp2Angle = angle + bend2.offsetAngle + Math.cos(timestamp * bend2.speed) * 0.15;
+            const cp2Radius = radius * bend2.radiusFactor;
+            const cp2x = centerX + cp2Radius * Math.cos(cp2Angle);
+            const cp2y = centerY + cp2Radius * Math.sin(cp2Angle);
+
+            return `M ${centerX} ${centerY} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${tx} ${ty}`;
+        }
+
+        // --- PROP-DRIVEN RENDER LOGIC ---
+        // This function now expects a `time` object prop and derives all motion from it.
+        function renderClock(time) {
+            // Calculate continuous fluid seconds, minutes, and hours using the time prop
+            const s = time.ss + time.ms / 1000;
+            const m = time.mm + s / 60;
+            const h = (time.hh % 12) + m / 60;
+
+            // Update Digital Clock Readout
+            hhEl.textContent = String(time.hh).padStart(2, '0');
+            mmEl.textContent = String(time.mm).padStart(2, '0');
+            ssEl.textContent = String(time.ss).padStart(2, '0');
+
+            // Pulse the colons based on the time prop (replacing infinite CSS animation)
+            // Sine wave over 1 second gives a nice fading effect
+            const pulseOpacity = 0.3 + 0.7 * Math.abs(Math.sin((time.ms / 1000) * Math.PI));
+            colons.forEach(c => c.style.opacity = pulseOpacity.toFixed(2));
+
+            // Calculate Angles 
+            const sAngle = (s / 60) * Math.PI * 2 - Math.PI / 2;
+            const mAngle = (m / 60) * Math.PI * 2 - Math.PI / 2;
+            const hAngle = (h / 12) * Math.PI * 2 - Math.PI / 2;
+
+            // Use the prop timestamp for the organic breathing animation of the curves
+            const t = time.timestamp / 1000;
+
+            // Draw Hour Hand
+            hourHand.setAttribute('d', getBezierPath(hAngle, 100,
+                { offsetAngle: 0.6, radiusFactor: 0.4, speed: 0.8 },
+                { offsetAngle: -0.6, radiusFactor: 0.7, speed: 1.1 }
+            , t));
+
+            // Draw Minute Hand
+            minuteHand.setAttribute('d', getBezierPath(mAngle, 140,
+                { offsetAngle: -0.8, radiusFactor: 0.3, speed: 1.2 },
+                { offsetAngle: 0.8, radiusFactor: 0.7, speed: 0.9 }
+            , t));
+
+            // Draw Second Hand
+            secondHand.setAttribute('d', getBezierPath(sAngle, 175,
+                { offsetAngle: 1.0, radiusFactor: 0.2, speed: 1.5 },
+                { offsetAngle: -1.0, radiusFactor: 0.6, speed: 1.8 }
+            , t));
+        }
+
+        // --- SIMULATING THE FRAMEWORK PROP ---
+        // This loop simulates an external framework passing a 'time' prop down into the component.
+        function simulatePropUpdates() {
+            const now = new Date();
+            
+            // The time prop object
+            const timeProp = {
+                hh: now.getHours(),
+                mm: now.getMinutes(),
+                ss: now.getSeconds(),
+                ms: now.getMilliseconds(),
+                timestamp: now.getTime()
+            };
+            
+            renderClock(timeProp);
+            requestAnimationFrame(simulatePropUpdates);
+        }
+
+        // Start the simulated prop loop
+        requestAnimationFrame(simulatePropUpdates);
+    </script>
+</body>
+</html>
